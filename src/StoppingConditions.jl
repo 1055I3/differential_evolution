@@ -25,7 +25,7 @@ function should_continue(c::NoImproveStop, ζ::ζ_Stats)
     if ζ.ι[] > c.max_no_ι
         window = ζ.φ_hist[end-c.max_no_ι:end]
         improves = [abs(window[i+1] - window[i]) for i in 1:(length(window)-1)]
-        return !all(imp < c.θ for imp in improves)
+        return !all(imp <= c.θ for imp in improves)
     end
     return true
 end
@@ -38,14 +38,10 @@ function should_continue(c::PocockSignStop, ζ::ζ_Stats)
     n_h < 7 && return true # Pocock minimum sample size
     
     Δ = [ζ.φ_hist[i-1] - ζ.φ_hist[i] for i in 2:n_h]
-    Δ_f = filter(x -> x != 0.0, Δ)
-    n = length(Δ_f)
+    n = length(Δ)
+    n < 6 && return true
     
-    if n < 6
-        return true
-    end
-    
-    K = count(x -> x > 0.0, Δ_f)
+    K = count(x -> x > 0.0, Δ)
     
     t_f(i) = exp(loggamma(n+1) - loggamma(i+1) - loggamma(n-i+1) - n*log(2.0))
     p_mid = sum(t_f(i) for i in (K+1):n; init=0.0) + 0.5 * t_f(K)
@@ -78,7 +74,7 @@ function should_continue(c::PermutationStop, ζ::ζ_Stats)
         μA, μB = mean(A), mean(B)
         vA, vB = length(A) > 1 ? var(A) : 0.0, length(B) > 1 ? var(B) : 0.0
         denom = sqrt(vA/m + vB/m)
-        return (denom < 1e-18) ? 0.0 : (μB - μA) / denom
+        return (denom < 1e-18) ? 0.0 : abs(μB - μA) / denom
     end
     
     obs_T = T_s(X[1:m], X[m+1:end])
@@ -93,7 +89,8 @@ function should_continue(c::PermutationStop, ζ::ζ_Stats)
         end
     end
     
-    return (c_ge + 1) / (n_perms + 1) <= 0.975
+    p_val = n_perms > 0 ? c_ge / n_perms : 1.0
+    return p_val <= 0.975
 end
 
 mutable struct MaxRuntimeStop <: StopCond

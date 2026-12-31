@@ -54,7 +54,7 @@ function run_differential_evolution(obj, cons, ub, lb, n, stop, crossover, m_str
     function evolve_individual(i, current_Π, current_Φ, current_β)
         Ξ_i = Strategies.propose_trial(m_strat, crossover, i, current_Π, current_Φ, ρ, Σ, current_β)
         f_Ξ = evaluate(Ξ_i)
-        return (f_Ξ < current_Φ[i]) ? (Ξ_i, f_Ξ) : (current_Π[i], current_Φ[i])
+        return (f_Ξ < current_Φ[i]) ? (Ξ_i, f_Ξ) : (current_Π[i], current_Φ[i]), Ξ_i
     end
 
     Π = [[rand(ρ)*(ub[i]-lb[i])+lb[i] for i in 1:length(ub)] for _ in 1:n]
@@ -69,11 +69,13 @@ function run_differential_evolution(obj, cons, ub, lb, n, stop, crossover, m_str
         results = fetch.(tasks)
         
         Φ_old = copy(Φ)
+        Π_old = copy(Π)
+        Ξ_trials = [r[2] for r in results]
         for i in 1:n
-            Π[i], Φ[i] = results[i]
+            Π[i], Φ[i] = results[i][1]
         end
         
-        Strategies.adapt!(m_strat, Π, Φ, [r[1] for r in results], Φ_old, ρ, Σ)
+        Strategies.adapt!(m_strat, Π, Φ, Ξ_trials, Φ_old, Π_old, ρ, Σ)
         Threads.atomic_add!(ζ.ι, 1)
         Models.update_ζ!(ζ, Π, Φ, 0)
     end
